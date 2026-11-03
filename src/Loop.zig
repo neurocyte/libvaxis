@@ -356,6 +356,14 @@ pub fn handleEventGeneric(self: anytype, vx: *Vaxis, cache: *GraphemeCache, Even
                             paste_allocator.?.free(text);
                     }
                 },
+                .paste_primary => |text| {
+                    if (@hasField(Event, "paste_primary")) {
+                        return self.postEvent(.{ .paste_primary = text });
+                    } else {
+                        if (paste_allocator) |_|
+                            paste_allocator.?.free(text);
+                    }
+                },
                 .color_report => |report| {
                     if (@hasField(Event, "color_report")) {
                         return self.postEvent(.{ .color_report = report });

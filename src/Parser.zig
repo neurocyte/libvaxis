@@ -307,10 +307,11 @@ inline fn parseOsc(input: []const u8, paste_allocator: ?std.mem.Allocator) !Resu
             };
         },
         52 => {
-            switch (input[semicolon_idx + 1]) {
-                'c', 'p' => {},
+            const primary = switch (input[semicolon_idx + 1]) {
+                'c' => false,
+                'p' => true,
                 else => return null_event,
-            }
+            };
             const payload = if (bel_terminated)
                 input[semicolon_idx + 3 .. sequence.len - 1]
             else
@@ -324,7 +325,7 @@ inline fn parseOsc(input: []const u8, paste_allocator: ?std.mem.Allocator) !Resu
             };
             log.debug("decoded paste: {s}", .{text});
             return .{
-                .event = .{ .paste = text },
+                .event = if (primary) .{ .paste_primary = text } else .{ .paste = text },
                 .n = sequence.len,
             };
         },
@@ -929,6 +930,23 @@ test "parse: osc52 paste" {
     try testing.expectEqual(25, result.n);
     switch (result.event.?) {
         .paste => |text| {
+            defer alloc.free(text);
+            try testing.expectEqualStrings(expected_text, text);
+        },
+        else => try testing.expect(false),
+    }
+}
+
+test "parse: osc52 primary paste" {
+    const alloc = testing.allocator_instance.allocator();
+    const input = "\x1b]52;p;b3NjNTIgcGFzdGU=\x1b\\";
+    const expected_text = "osc52 paste";
+    var parser: Parser = .{};
+    const result = try parser.parse(input, alloc);
+
+    try testing.expectEqual(25, result.n);
+    switch (result.event.?) {
+        .paste_primary => |text| {
             defer alloc.free(text);
             try testing.expectEqualStrings(expected_text, text);
         },
