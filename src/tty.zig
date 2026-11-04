@@ -499,6 +499,12 @@ pub const WindowsTty = struct {
                     return null;
                 }
 
+                // dead key press
+                const ctrl_alt: u32 = 0x000f;
+                if (event.bKeyDown != .FALSE and event.uChar.UnicodeChar == 0 and
+                    event.dwControlKeyState & ctrl_alt == 0 and isTextKey(event.wVirtualKeyCode))
+                    return null;
+
                 var codepoint: u21 = base_layout;
                 var text: ?[]const u8 = null;
                 switch (event.uChar.UnicodeChar) {
@@ -638,6 +644,13 @@ pub const WindowsTty = struct {
             else => {},
         }
         return null;
+    }
+
+    fn isTextKey(vk: u16) bool {
+        return switch (vk) {
+            0x30...0x39, 0x41...0x5a, 0xba...0xc0, 0xdb...0xdf, 0xe2 => true,
+            else => false,
+        };
     }
 
     fn translateMods(mods: u32) Key.Modifiers {
