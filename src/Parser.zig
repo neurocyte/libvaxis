@@ -433,8 +433,10 @@ inline fn parseCsi(input: []const u8, text_buf: []u8) Result {
 
             var key: Key = .{
                 .codepoint = switch (number) {
+                    1 => Key.home,
                     2 => Key.insert,
                     3 => Key.delete,
+                    4 => Key.end,
                     5 => Key.page_up,
                     6 => Key.page_down,
                     7 => Key.home,
@@ -896,6 +898,24 @@ test "parse: xterm insert" {
 
     try testing.expectEqual(input.len, result.n);
     try testing.expectEqual(expected_event, result.event);
+}
+
+test "parse: vt220 home and end" {
+    const alloc = testing.allocator_instance.allocator();
+    var parser: Parser = .{};
+    const cases = [_]struct { []const u8, u21, Key.Modifiers }{
+        .{ "\x1b[1~", Key.home, .{} },
+        .{ "\x1b[4~", Key.end, .{} },
+        .{ "\x1b[1;5~", Key.home, .{ .ctrl = true } },
+        .{ "\x1b[4;2~", Key.end, .{ .shift = true } },
+    };
+    for (cases) |case| {
+        const input, const codepoint, const mods = case;
+        const result = try parser.parse(input, alloc);
+        const expected_event: Event = .{ .key_press = .{ .codepoint = codepoint, .mods = mods } };
+        try testing.expectEqual(input.len, result.n);
+        try testing.expectEqual(expected_event, result.event);
+    }
 }
 
 test "parse: paste_start" {
