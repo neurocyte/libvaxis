@@ -340,6 +340,19 @@ inline fn parseCsi(input: []const u8, text_buf: []u8) Result {
             .n = 0,
         };
     }
+    // Linux console F1-F5: CSI [ {ABCDE}
+    if (input[2] == '[') {
+        if (input.len < 4) return .{ .event = null, .n = 0 };
+        const codepoint: u21 = switch (input[3]) {
+            'A' => Key.f1,
+            'B' => Key.f2,
+            'C' => Key.f3,
+            'D' => Key.f4,
+            'E' => Key.f5,
+            else => return .{ .event = null, .n = 3 },
+        };
+        return .{ .event = .{ .key_press = .{ .codepoint = codepoint } }, .n = 4 };
+    }
     // We start iterating at index 2 to get past the '['
     const sequence = for (input[2..], 2..) |b, i| {
         switch (b) {
@@ -916,6 +929,32 @@ test "parse: vt220 home and end" {
         try testing.expectEqual(input.len, result.n);
         try testing.expectEqual(expected_event, result.event);
     }
+}
+
+test "parse: linux console f1-f5" {
+    const alloc = testing.allocator_instance.allocator();
+    var parser: Parser = .{};
+    const cases = [_]struct { []const u8, u21 }{
+        .{ "\x1b[[A", Key.f1 },
+        .{ "\x1b[[B", Key.f2 },
+        .{ "\x1b[[C", Key.f3 },
+        .{ "\x1b[[D", Key.f4 },
+        .{ "\x1b[[Ex", Key.f5 },
+    };
+    for (cases) |case| {
+        const input, const codepoint = case;
+        const result = try parser.parse(input, alloc);
+        const expected_event: Event = .{ .key_press = .{ .codepoint = codepoint } };
+        try testing.expectEqual(4, result.n);
+        try testing.expectEqual(expected_event, result.event);
+    }
+
+    const partial = try parser.parse("\x1b[[", alloc);
+    try testing.expectEqual(0, partial.n);
+
+    const unknown = try parser.parse("\x1b[[Zx", alloc);
+    try testing.expectEqual(3, unknown.n);
+    try testing.expectEqual(null, unknown.event);
 }
 
 test "parse: paste_start" {
