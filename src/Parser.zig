@@ -57,7 +57,7 @@ pub fn parse(self: *Parser, input: []const u8, paste_allocator: ?std.mem.Allocat
     if (input[0] == 0x1b and input.len > 1) {
         switch (input[1]) {
             0x4F => return parseSs3(input),
-            0x50 => return skipUntilST(input), // DCS
+            0x50 => return parseDcs(input, paste_allocator), // DCS
             0x58 => return skipUntilST(input), // SOS
             0x5B => return parseCsi(input, &self.buf), // CSI
             0x5D => return parseOsc(input, paste_allocator),
@@ -204,6 +204,20 @@ inline fn parseApc(input: []const u8) Result {
             .n = sequence.len,
         },
     }
+}
+
+/// Parses a DCS sequence. Only the XTVERSION response (DCS > | text ST) produces an event.
+fn parseDcs(input: []const u8, allocator: ?std.mem.Allocator) !Result {
+    const result = skipUntilST(input);
+    if (result.n == 0) return result;
+    const prefix = "\x1bP>|";
+    const alloc = allocator orelse return result;
+    if (!std.mem.startsWith(u8, input[0..result.n], prefix)) return result;
+    const text = try alloc.dupe(u8, input[prefix.len .. result.n - 2]);
+    return .{
+        .event = .{ .xtversion = text },
+        .n = result.n,
+    };
 }
 
 /// Skips sequences until we see an ST (String Terminator, ESC \)
@@ -994,6 +1008,32 @@ test "parse: osc52 paste" {
         },
         else => try testing.expect(false),
     }
+}
+
+test "parse: xtversion" {
+    const alloc = testing.allocator_instance.allocator();
+    const input = "\x1bP>|flow 0.7.2\x1b\\";
+    var parser: Parser = .{};
+    const result = try parser.parse(input, alloc);
+
+    try testing.expectEqual(input.len, result.n);
+    switch (result.event.?) {
+        .xtversion => |text| {
+            defer alloc.free(text);
+            try testing.expectEqualStrings("flow 0.7.2", text);
+        },
+        else => try testing.expect(false),
+    }
+}
+
+test "parse: other dcs is skipped" {
+    const alloc = testing.allocator_instance.allocator();
+    const input = "\x1bP1$r0m\x1b\\";
+    var parser: Parser = .{};
+    const result = try parser.parse(input, alloc);
+
+    try testing.expectEqual(input.len, result.n);
+    try testing.expect(result.event == null);
 }
 
 test "parse: osc52 primary paste" {

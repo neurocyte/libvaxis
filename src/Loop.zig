@@ -271,6 +271,14 @@ pub fn handleEventGeneric(self: anytype, vx: *Vaxis, cache: *GraphemeCache, Even
                         return self.postEvent(.focus_out);
                     }
                 }, // Unsupported currently
+                .xtversion => |text| {
+                    if (@hasField(Event, "xtversion")) {
+                        return self.postEvent(.{ .xtversion = text });
+                    } else {
+                        if (paste_allocator) |_|
+                            paste_allocator.?.free(text);
+                    }
+                },
                 else => {},
             }
         },
@@ -359,6 +367,14 @@ pub fn handleEventGeneric(self: anytype, vx: *Vaxis, cache: *GraphemeCache, Even
                 .paste_primary => |text| {
                     if (@hasField(Event, "paste_primary")) {
                         return self.postEvent(.{ .paste_primary = text });
+                    } else {
+                        if (paste_allocator) |_|
+                            paste_allocator.?.free(text);
+                    }
+                },
+                .xtversion => |text| {
+                    if (@hasField(Event, "xtversion")) {
+                        return self.postEvent(.{ .xtversion = text });
                     } else {
                         if (paste_allocator) |_|
                             paste_allocator.?.free(text);

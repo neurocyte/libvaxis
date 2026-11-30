@@ -18,6 +18,7 @@ pub const Event = union(enum) {
     color_report: Color.Report, // osc 4, 10, 11, 12 response
     color_scheme: Color.Scheme,
     winsize: Winsize,
+    xtversion: []const u8, // XTVERSION response text, caller must free
 
     // these are delivered as discovered terminal capabilities
     cap_kitty_keyboard,
